@@ -1,0 +1,26 @@
+# Python environments
+.venv/
+.venv-directml/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# IDE files
+.vscode/
+
+# Dataset files
+*.csv
+*.parquet
+
+# Model checkpoints
+*.pth
+*.pt
+
+# Temporary files
+*.log

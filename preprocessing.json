@@ -1,0 +1,27 @@
+{
+  "feature_order": [
+    "step",
+    "type",
+    "amount",
+    "oldbalanceOrg",
+    "newbalanceOrig",
+    "oldbalanceDest",
+    "newbalanceDest"
+  ],
+  "type_to_id": {
+    "CASH_OUT": 0,
+    "TRANSFER": 1
+  },
+  "log_features": [
+    "amount",
+    "oldbalanceOrg",
+    "newbalanceOrig",
+    "oldbalanceDest",
+    "newbalanceDest"
+  ],
+  "sequence_group": "nameDest",
+  "sequence_sort": "step",
+  "sequence_length": 10,
+  "decision_threshold": 0.998835,
+  "source": "final_CS495.ipynb cells 22, 24, 26, 55, 57, 73, and checkpoint metadata"
+}
