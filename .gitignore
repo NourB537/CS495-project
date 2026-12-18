@@ -8,9 +8,6 @@ env/
 __pycache__/
 *.pyc
 
-# Jupyter checkpoints
-.ipynb_checkpoints/
-
 # IDE files
 .vscode/
 
