@@ -21,6 +21,15 @@ From the project directory:
 streamlit run app.py
 ```
 
+## What the demo shows
+
+- **① Try a transaction**: four ready-made examples (two frauds, a normal transfer, and a hard case the model misses) or your own numbers. No file needed.
+- **② Score a file**: one click on **Load demo_sample.csv** (or **Create demo_sample.csv from paysim.csv** if only `paysim.csv` is in the folder; it takes the first 20,000 rows). If the file has `isFraud`, the app shows frauds caught, recall, precision, false alarms and a confusion table.
+- **③ Does the history help?**: every transaction is scored with its account history and alone (the notebook's section 7.9 ablation), with a per-account chart and a "what if this account received one more transaction" form.
+- **Sidebar**: test-set results and a decision-threshold slider (0.5 to 0.9999, default 0.9988) that updates every tab.
+
+The checkpoint can be either in `checkpoints/` or in the project folder.
+
 ## Run the notebook
 
 Activate the project environment, then start Jupyter from the project directory:

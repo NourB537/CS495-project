@@ -13,7 +13,12 @@ from torch import nn
 
 
 ROOT = Path(__file__).resolve().parent
-MODEL_PATH = ROOT / "checkpoints" / "best_transfraud_encoder_decoder.pth"
+_CHECKPOINT_NAME = "best_transfraud_encoder_decoder.pth"
+# Accept the checkpoint either in checkpoints/ or next to this file (as in the repo).
+MODEL_PATH = next(
+    (path for path in (ROOT / "checkpoints" / _CHECKPOINT_NAME, ROOT / _CHECKPOINT_NAME) if path.exists()),
+    ROOT / "checkpoints" / _CHECKPOINT_NAME,
+)
 PREPROCESSING_PATH = ROOT / "preprocessing.json"
 REQUIRED_COLUMNS = [
     "step", "type", "amount", "nameOrig", "oldbalanceOrg", "newbalanceOrig",
@@ -179,7 +184,9 @@ def validate_transactions(frame: pd.DataFrame) -> pd.DataFrame:
     missing = [column for column in REQUIRED_COLUMNS if column not in frame.columns]
     if missing:
         raise ValueError(f"Missing required columns: {', '.join(missing)}")
-    data = frame[REQUIRED_COLUMNS].copy()
+    # Keep the PaySim label when present so the demo can check its answers.
+    keep = REQUIRED_COLUMNS + (["isFraud"] if "isFraud" in frame.columns else [])
+    data = frame[keep].copy()
     for column in ("nameOrig", "nameDest", "type"):
         data[column] = data[column].astype("string").str.strip()
         if data[column].isna().any() or data[column].eq("").any():
@@ -201,6 +208,12 @@ def validate_transactions(frame: pd.DataFrame) -> pd.DataFrame:
     if (data["step"] < 1).any():
         raise ValueError("'step' must be at least 1.")
     data["step"] = data["step"].astype(np.int64)
+    if "isFraud" in data.columns:
+        labels = pd.to_numeric(data["isFraud"], errors="coerce")
+        if labels.isin([0, 1]).all():
+            data["isFraud"] = labels.astype(np.int64)
+        else:
+            data = data.drop(columns="isFraud")
     excluded_counts = data.loc[~data["type"].isin(supported), "type"].value_counts().to_dict()
     data = data[data["type"].isin(supported)].reset_index(drop=True)
     if data.empty:
@@ -300,6 +313,37 @@ def predict_transactions(
     result["fraud_probability"] = rows
     result["prediction"] = np.where(rows >= float(preprocessing["decision_threshold"]), "Fraud", "Not fraud")
     return result
+
+
+def predict_alone(frame: pd.DataFrame, model: TransFraudTransformer, preprocessing: dict[str, Any], batch_size: int = 4096) -> np.ndarray:
+    """Score every row on its own (a sequence of length 1, no history).
+
+    Same idea as the notebook's inference-time ablation (section 7.9): the
+    trained model sees only the current transaction, at position 1.
+    """
+    values = frame[MODEL_FEATURES].copy()
+    values["type"] = values["type"].map(preprocessing["type_to_id"])
+    log_fields = preprocessing["log_features"]
+    values[log_fields] = np.log1p(values[log_fields].astype(np.float32))
+    matrix = values.to_numpy(dtype=np.float32)
+    out = np.empty(len(matrix), dtype=np.float32)
+    for start in range(0, len(matrix), batch_size):
+        x = torch.from_numpy(matrix[start:start + batch_size]).unsqueeze(1)
+        mask = torch.zeros(x.shape[0], 1, dtype=torch.bool)
+        with torch.inference_mode():
+            out[start:start + batch_size] = torch.sigmoid(model(x, mask)).squeeze(-1).numpy()
+    return out
+
+
+def sequence_positions(frame: pd.DataFrame, sequence_length: int) -> np.ndarray:
+    """Position (1..sequence_length) of each row inside its destination sequence."""
+    ordered = frame[["nameDest", "step"]].copy()
+    ordered["_row_id"] = np.arange(len(ordered))
+    ordered = ordered.sort_values(["nameDest", "step"], kind="stable")
+    rank = ordered.groupby("nameDest", sort=False).cumcount().to_numpy()
+    positions = np.empty(len(frame), dtype=np.int64)
+    positions[ordered["_row_id"].to_numpy()] = rank % sequence_length + 1
+    return positions
 
 
 def complete_manual_transaction(data: pd.DataFrame, tx_type: str, amount: float, origin: str, destination: str) -> pd.DataFrame:
